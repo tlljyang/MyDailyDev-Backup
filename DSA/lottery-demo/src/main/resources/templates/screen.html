@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>抽奖大屏幕</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: url("https://vip.123pan.cn/1843643731/yk6baz03t0l000d7w33fqm03on41uck2DIYxDwQxDwUwDGxPBIevBF==.png") no-repeat center center fixed;
+            -webkit-background-size: cover;
+            -o-background-size: cover;
+            background-size: cover;
+            height: 100vh;
+            overflow: hidden;
+            color: white;
+        }
+
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        #drawButton {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background: #ff4e50;
+            color: white;
+            border: none;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            z-index: 200;
+            transition: all 0.3s ease;
+        }
+
+        #drawButton:hover {
+            transform: translate(-50%, -50%) scale(1.1);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.4);
+        }
+
+        #drawButton:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .name-element {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 20px;
+            padding: 10px 20px;
+            font-size: 18px;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            z-index: 100;
+            will-change: transform;
+            color: #333;
+        }
+
+        .name-element:hover {
+            transform: scale(1.1);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        .winner {
+            background: gold !important;
+            box-shadow: 0 0 30px gold;
+            animation: winner-pulse 1.5s infinite;
+        }
+
+        .highlight {
+            background: #ffcc00 !important;
+            box-shadow: 0 0 25px #ffcc00;
+        }
+
+        @keyframes winner-pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); }
+            100% { transform: scale(1); }
+        }
+
+        .result-display {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            right: 0;
+            font-size: 36px;
+            font-weight: bold;
+            text-align: center;
+            text-shadow: 0 0 10px rgba(0,0,0,0.8);
+            z-index: 300;
+            padding: 15px;
+            background-color: rgba(0,0,0,0.5);
+            border-radius: 10px;
+            display: none;
+        }
+
+        .participant-count {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 24px;
+            background: rgba(0,0,0,0.5);
+            padding: 10px 20px;
+            border-radius: 50px;
+            z-index: 300;
+        }
+
+        .control-panel {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            margin: 0 10px;
+            background: #4CAF50;
+            color: white;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        .btn-danger {
+            background: #f44336;
+        }
+
+        .btn-warning {
+            background: #ff9800;
+        }
+    </style>
+</head>
+<body>
+<div class="result-display" id="resultDisplay"></div>
+<div class="participant-count" id="participantCount">参与者: 0</div>
+<button id="drawButton" onclick="drawLottery()">开始抽奖</button>
+
+<div class="control-panel">
+    <button class="btn btn-danger" onclick="resetParticipants()">重置名单</button>
+</div>
+
+<!-- 添加SockJS和Stomp客户端 -->
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.5.0/dist/sockjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+
+<script>
+    // 初始化变量
+    let participants = [];
+    let nameElements = [];
+    let animationId = null;
+    let isDrawing = false;
+    let stompClient = null;
+    const drawButton = document.getElementById('drawButton');
+    const resultDisplay = document.getElementById('resultDisplay');
+    const participantCount = document.getElementById('participantCount');
+
+    // 创建姓名元素
+    function createNameElement(name) {
+        const nameElement = document.createElement('div');
+        nameElement.className = 'name-element';
+        nameElement.textContent = name;
+        document.body.appendChild(nameElement);
+
+        // 随机颜色
+        const color = `hsla(${Math.random() * 360}, 70%, 70%, 0.9)`;
+        nameElement.style.backgroundColor = color;
+
+        // 随机大小因子
+        const sizeFactor = Math.random() * 0.5 + 0.8;
+        const fontSize = Math.floor(18 * sizeFactor);
+        nameElement.style.fontSize = `${fontSize}px`;
+
+        // 随机位置
+        const x = Math.random() * (window.innerWidth - 100);
+        const y = Math.random() * (window.innerHeight - 50);
+
+        // 随机速度（速度范围：1-3）
+        const speed = Math.random() * 2 + 1;
+        const angle = Math.random() * Math.PI * 2;
+        const vx = Math.cos(angle) * speed;
+        const vy = Math.sin(angle) * speed;
+
+        // 设置初始位置
+        nameElement.style.left = `${x}px`;
+        nameElement.style.top = `${y}px`;
+
+        // 返回元素信息对象
+        return {
+            element: nameElement,
+            x: x,
+            y: y,
+            vx: vx,
+            vy: vy,
+            width: nameElement.offsetWidth,
+            height: nameElement.offsetHeight
+        };
+    }
+
+    // 更新姓名元素位置
+    function updateNamePositions() {
+        const screenWidth = window.innerWidth;
+        const screenHeight = window.innerHeight;
+
+        // 更新位置并检测边界碰撞
+        nameElements.forEach(nameObj => {
+            nameObj.x += nameObj.vx;
+            nameObj.y += nameObj.vy;
+
+            // 边界碰撞检测
+            if (nameObj.x <= 0) {
+                nameObj.x = 0;
+                nameObj.vx = Math.abs(nameObj.vx);
+            } else if (nameObj.x + nameObj.width >= screenWidth) {
+                nameObj.x = screenWidth - nameObj.width;
+                nameObj.vx = -Math.abs(nameObj.vx);
+            }
+
+            if (nameObj.y <= 0) {
+                nameObj.y = 0;
+                nameObj.vy = Math.abs(nameObj.vy);
+            } else if (nameObj.y + nameObj.height >= screenHeight) {
+                nameObj.y = screenHeight - nameObj.height;
+                nameObj.vy = -Math.abs(nameObj.vy);
+            }
+
+            // 更新元素位置
+            nameObj.element.style.left = `${nameObj.x}px`;
+            nameObj.element.style.top = `${nameObj.y}px`;
+        });
+
+        // 继续动画
+        animationId = requestAnimationFrame(updateNamePositions);
+    }
+
+    // 开始动画循环
+    function startAnimation() {
+        if (!animationId && nameElements.length > 0) {
+            animationId = requestAnimationFrame(updateNamePositions);
+        }
+    }
+
+    // 停止动画循环
+    function stopAnimation() {
+        if (animationId) {
+            cancelAnimationFrame(animationId);
+            animationId = null;
+        }
+    }
+
+    // 连接到WebSocket
+    function connectWebSocket() {
+        const socket = new SockJS('/ws');
+        stompClient = Stomp.over(socket);
+        stompClient.connect({}, function(frame) {
+            console.log('Connected: ' + frame);
+
+            // 订阅参与者更新
+            stompClient.subscribe('/topic/participants', function(message) {
+                const updatedParticipants = JSON.parse(message.body);
+                updateParticipants(updatedParticipants);
+            });
+
+            // 订阅抽奖结果
+            stompClient.subscribe('/topic/lotteryResult', function(message) {
+                showLotteryResult(message.body);
+            });
+
+            // 请求当前参与者列表
+            fetchParticipants();
+        });
+    }
+
+    // 从后端获取参与者列表
+    function fetchParticipants() {
+        fetch('/api/participants')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // 提取参与者姓名 - 修复问题
+                    const participantNames = data.participants.map(participant =>
+                        typeof participant === 'object' ? participant.name : participant
+                    );
+                    updateParticipants(participantNames);
+                } else {
+                    console.error('Error:', data.message);
+                }
+            })
+            .catch(error => console.error('获取参与者失败:', error));
+    }
+
+    // 更新参与者列表
+    function updateParticipants(newParticipants) {
+        // 清除现有元素
+        nameElements.forEach(obj => obj.element.remove());
+        nameElements = [];
+
+        // 更新参与者数组
+        participants = newParticipants;
+
+        // 更新计数显示
+        participantCount.textContent = `参与者: ${participants.length}`;
+
+        // 创建新的姓名元素
+        participants.forEach(name => {
+            const nameObj = createNameElement(name);
+            nameElements.push(nameObj);
+        });
+
+        // 开始动画
+        startAnimation();
+    }
+
+    // 显示抽奖结果
+    function showLotteryResult(winner) {
+        // 找到获奖者元素
+        const winnerIndex = participants.indexOf(winner);
+        if (winnerIndex !== -1) {
+            const winnerElement = nameElements[winnerIndex].element;
+
+            // 标记中奖者
+            winnerElement.classList.remove('highlight');
+            winnerElement.classList.add('winner');
+
+            // 显示结果
+            resultDisplay.textContent = `恭喜 ${winner} 中奖！`;
+            resultDisplay.style.display = 'block';
+        }
+    }
+
+    // 抽奖按钮逻辑
+    function drawLottery() {
+        if (participants.length < 2) {
+            alert("至少需要2名参与者");
+            return;
+        }
+
+        isDrawing = true;
+        drawButton.disabled = true;
+        drawButton.textContent = "抽奖中...";
+
+        // 停止动画
+        stopAnimation();
+
+        // 高亮随机姓名（模拟抽奖过程）
+        let count = 0;
+        const maxHighlights = 10;
+        let currentHighlight = 0;
+
+        const highlightInterval = setInterval(() => {
+            // 清除之前的高亮
+            nameElements.forEach(obj => {
+                obj.element.classList.remove('highlight');
+            });
+
+            // 随机高亮新姓名
+            currentHighlight = Math.floor(Math.random() * nameElements.length);
+            nameElements[currentHighlight].element.classList.add('highlight');
+
+            // 结束抽奖
+            if (++count >= maxHighlights) {
+                clearInterval(highlightInterval);
+
+                // 向后端请求抽奖
+                fetch('/api/draw', {
+                    method: 'POST'
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            drawButton.textContent = "重新抽奖";
+                            drawButton.disabled = false;
+                            isDrawing = false;
+
+                            // 重新开始动画
+                            startAnimation();
+                        } else {
+                            alert("抽奖失败: " + data.message);
+                            drawButton.textContent = "开始抽奖";
+                            drawButton.disabled = false;
+                            isDrawing = false;
+                            startAnimation();
+                        }
+                    });
+            }
+        }, 300); // 每300ms切换一次高亮
+    }
+
+    // 重置按钮逻辑
+    function resetParticipants() {
+        if (confirm("确定要重置所有参与者吗？")) {
+            fetch('/api/reset', {
+                method: 'POST'
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // 清除所有元素
+                        nameElements.forEach(obj => obj.element.remove());
+                        nameElements = [];
+                        participants = [];
+                        participantCount.textContent = "参与者: 0";
+                        resultDisplay.style.display = 'none';
+                    } else {
+                        alert("重置失败: " + data.message);
+                    }
+                });
+        }
+    }
+
+    // 窗口大小变化时更新位置
+    window.addEventListener('resize', () => {
+        nameElements.forEach(nameObj => {
+            nameObj.x = Math.min(nameObj.x, window.innerWidth - nameObj.width);
+            nameObj.y = Math.min(nameObj.y, window.innerHeight - nameObj.height);
+        });
+    });
+
+    // 初始化页面
+    function initPage() {
+        connectWebSocket();
+    }
+
+    // 初始化页面
+    initPage();
+</script>
+</body>
+</html>

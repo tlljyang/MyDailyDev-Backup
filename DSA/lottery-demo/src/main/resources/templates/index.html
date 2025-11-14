@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>参与幸运抽奖</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #1a2980, #26d0ce);
+            background-size: 400% 400%;
+            animation: gradient 15s ease infinite;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .container {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            width: 90%;
+            max-width: 500px;
+        }
+
+        h1 {
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        }
+
+        .input-group {
+            margin: 25px 0;
+        }
+
+        input {
+            width: 80%;
+            padding: 15px;
+            font-size: 18px;
+            border: none;
+            border-radius: 50px;
+            text-align: center;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            margin: 15px 10px;
+            color: white;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-primary {
+            background: #4CAF50;
+        }
+
+        .btn-link {
+            background: #2196F3;
+        }
+
+        .btn-danger {
+            background: #f44336;
+        }
+
+        .btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(2px);
+        }
+
+        .participants-count {
+            margin-top: 30px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 15px;
+            font-size: 1.5rem;
+        }
+
+        .message {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        .success {
+            background: rgba(76, 175, 80, 0.3);
+            border: 1px solid #4CAF50;
+        }
+
+        .error {
+            background: rgba(244, 67, 54, 0.3);
+            border: 1px solid #f44336;
+        }
+
+        .warning {
+            background: rgba(255, 152, 0, 0.3);
+            border: 1px solid #ff9800;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>参与幸运抽奖</h1>
+
+    <div class="input-group">
+        <input type="text" id="nameInput" placeholder="请输入姓名+学号">
+    </div>
+
+    <button class="btn btn-primary" id="submitBtn">提交参与</button>
+    <button class="btn btn-link" onclick="location.href='/screen'" style="display: none;">进入大屏幕</button>
+    <button class="btn btn-danger" id="resetBtn" style="display: none;">重置名单</button>
+
+    <div id="message" class="message warning">
+        请输入您的姓名和学号参与抽奖
+    </div>
+
+    <div class="participants-count">
+        当前参与者人数: <span id="participantCount">0</span>
+    </div>
+</div>
+
+<script>
+    // 获取参与者数量的函数
+    async function getParticipantCount() {
+        try {
+            const response = await fetch('/api/participants/count');
+            const data = await response.json();
+            if (data.success) {
+                return data.count;
+            } else {
+                throw new Error('获取参与者数量失败');
+            }
+        } catch (error) {
+            console.error('获取参与者数量错误:', error);
+            return 0;
+        }
+    }
+
+    // 更新参与者数量显示
+    function updateParticipantCount(count) {
+        document.getElementById('participantCount').textContent = count;
+    }
+
+    // 提交参与者
+    document.getElementById('submitBtn').addEventListener('click', async function() {
+        const name = document.getElementById('nameInput').value.trim();
+        const messageDiv = document.getElementById('message');
+
+        if (!name) {
+            messageDiv.innerHTML = '<div class="message error">请输入姓名和学号</div>';
+            return;
+        }
+
+        try {
+            // 提交新参与者
+            const response = await fetch('/api/participants', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: 'name=' + encodeURIComponent(name)
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                messageDiv.innerHTML = '<div class="message success">提交成功！</div>';
+                document.getElementById('nameInput').value = '';
+                // 更新参与者数量
+                const count = await getParticipantCount();
+                updateParticipantCount(count);
+            } else {
+                // 检查是否是重复提交错误
+                if (data.message && data.message.includes("重复") || data.message.includes("已存在")) {
+                    messageDiv.innerHTML = '<div class="message error">不允许重复提交，每个人只能参与一次！</div>';
+                } else {
+                    messageDiv.innerHTML = '<div class="message error">' + data.message + '</div>';
+                }
+            }
+        } catch (error) {
+            console.error('提交错误:', error);
+            messageDiv.innerHTML = '<div class="message error">提交失败，请重试</div>';
+        }
+    });
+
+    // 重置参与者列表
+    document.getElementById('resetBtn').addEventListener('click', function() {
+        if (confirm("确定要清空所有参与者名单吗？")) {
+            fetch('/api/reset', {
+                method: 'POST'
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // 更新参与者数量
+                        updateParticipantCount(0);
+                        document.getElementById('message').innerHTML = '<div class="message success">参与者名单已重置</div>';
+                    } else {
+                        alert(data.message);
+                    }
+                });
+        }
+    });
+
+    // 页面加载时获取参与者数量
+    window.addEventListener('load', async function() {
+        const count = await getParticipantCount();
+        updateParticipantCount(count);
+    });
+</script>
+</body>
+</html>
