@@ -3,6 +3,7 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/DSA/lab8/MaxHeap/MaxHeap.iml" filepath="$PROJECT_DIR$/DSA/lab8/MaxHeap/MaxHeap.iml" />
+      <module fileurl="file://$PROJECT_DIR$/DSA/lab9/lab9.iml" filepath="$PROJECT_DIR$/DSA/lab9/lab9.iml" />
       <module fileurl="file://$PROJECT_DIR$/.idea/mydailydev.iml" filepath="$PROJECT_DIR$/.idea/mydailydev.iml" />
     </modules>
   </component>
