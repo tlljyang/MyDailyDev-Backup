@@ -1,5 +1,3 @@
-install.packages('tinytex')
-tinytex::install_tinytex()
 data <- read.csv("/Users/tlljyang/dev/DailyDev/mydailydev/R/Project/Datasourse.csv")
 model1 <- lm(totalPrice ~ ladderRatio, data = data)
 summary_model1 <- summary(model1)
