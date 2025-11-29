@@ -3,13 +3,8 @@ model1 <- lm(totalPrice ~ ladderRatio, data = data)
 summary_model1 <- summary(model1)
 model2 <- lm(unitPrice ~ ladderRatio, data = data)
 summary_model2 <- summary(model2)
-cat("模型1的估计回归方程：\n")
 cat("totalPrice =", round(coef(model1)[1], 4), "+", round(coef(model1)[2], 4), "* ladderRatio\n\n")
-
-cat("模型2的估计回归方程：\n")
 cat("unitPrice =", round(coef(model2)[1], 4), "+", round(coef(model2)[2], 4), "* ladderRatio\n\n")
-
-# 假设检验
 cat("模型1的假设检验结果：\n")
 cat("H0: β1 = 0 (ladderRatio对totalPrice无显著影响)\n")
 cat("H1: β1 ≠ 0 (ladderRatio对totalPrice有显著影响)\n")
